@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Đồ án tốt nghiệp</title>
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+  <style>
+    body {
+      background: #010101;
+      color: #00FF41;
+      font-family: 'Courier New', monospace;
+    }
+    h2 {
+      font-weight: bold;
+      text-shadow: 0 0 10px #00FF41;
+    }
+    .hacker-border {
+      border: 2px dashed #00FF41;
+      padding: 30px;
+      border-radius: 12px;
+      background-color: rgba(0, 30, 0, 0.5);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .hacker-border.dragover {
+      border-color: #0f0;
+      background-color: rgba(0, 60, 0, 0.7);
+    }
+    .file-chip {
+      background-color: rgba(0, 40, 0, 0.8);
+      border: 1px solid #00FF41;
+      color: #00FF41;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button.btn-primary {
+      background-color: #007F1E;
+      border-color: #00FF41;
+    }
+    button.btn-primary:hover {
+      background-color: #009829;
+      border-color: #0f0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container mt-5" style="max-width:900px">
+      <h2 class="text-center mb-4">Đồ án tốt nghiệp</h2>
+
+      <div id="dropzone" class="hacker-border mb-3">
+        Kéo & thả file vào đây<br>
+        <span style="color:#AAA;">hoặc click để chọn file</span>
+        <input id="file-input" type="file" name="files" multiple hidden>
+      </div>
+
+      <h5 class="mb-3">Danh sách file:</h5>
+      <div id="file-list"></div>
+
+      <div class="d-grid">
+        <button id="scan-btn" class="btn btn-primary mt-3 fs-5">🚀 Bắt đầu Scan</button>
+      </div>
+
+      <div id="status" style="margin-top:12px;"></div>
+  </div>
+
+  <script>
+    let selectedFiles = [];
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    const fileList = document.getElementById("file-list");
+    const statusBox = document.getElementById("status");
+
+    dropzone.onclick = () => fileInput.click();
+
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", e => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => { e.preventDefault(); dropzone.classList.remove("dragover"); handleFiles(e.dataTransfer.files); });
+
+    fileInput.addEventListener("change", e => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+      for (const f of files) {
+        selectedFiles.push(f);
+      }
+      renderList();
+    }
+
+    function renderList() {
+      fileList.innerHTML = "";
+      selectedFiles.forEach((file, index) => {
+        const div = document.createElement("div");
+        div.className = "file-chip";
+        div.innerHTML = `<span style="max-width:70%">${file.name}</span>
+                         <div style="display:flex;gap:8px;align-items:center;">
+                           <small>${humanSize(file.size)}</small>
+                           <button class="btn btn-sm btn-danger">X</button>
+                         </div>`;
+        div.querySelector("button").onclick = () => { selectedFiles.splice(index,1); renderList(); };
+        fileList.appendChild(div);
+      });
+    }
+
+    function humanSize(n) {
+      if (n < 1024) return n + ' B';
+      if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+      return (n/(1024*1024)).toFixed(2) + ' MB';
+    }
+
+    document.getElementById("scan-btn").onclick = async () => {
+      if (selectedFiles.length === 0) { alert("Bạn chưa chọn file nào!"); return; }
+
+      statusBox.innerHTML = '<div class="alert alert-info">Đang upload và scan... (vui lòng đợi)</div>';
+      const form = new FormData();
+      selectedFiles.forEach(f => form.append("files", f));
+
+      try {
+        const res = await fetch("/scan", { method: "POST", body: form });
+        const data = await res.json();
+
+        if (res.ok && data.result_url) {
+          window.location.href = data.result_url;
+        } else {
+          statusBox.innerHTML = `<div class="alert alert-danger">Lỗi: ${data.error || res.status}</div>`;
+        }
+      } catch (err) {
+        statusBox.innerHTML = `<div class="alert alert-danger">Lỗi kết nối đến server: ${err.message}</div>`;
+      }
+    };
+  </script>
+</body>
+</html>
